@@ -1,0 +1,53 @@
+# Continuous integration: unit + CLI tests (no network, no LLM) and a lint gate.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        include:
+          - os: macos-latest
+            python-version: "3.13"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Lint (pyflakes rules + syntax errors)
+        run: ruff check src tests examples
+      - name: Tests
+        run: python -m pytest -q
+      - name: CLI smoke test
+        run: |
+          iterlex --version
+          iterlex search --corpus examples/en_demo/corpus.jsonl --q "Where was the director of Alpha Film born?" \
+            --judge noisy --gold a1,a2 --fp 0.1 --fn 0.1 --C 3
+          python examples/quickstart.py
+          python examples/custom_judge.py fake
+
+  test-zh-jieba:
+    # optional Chinese tokenizer path (jieba), on the oldest supported Python.
+    # jieba ships only an sdist whose setup.py breaks with some setuptools versions,
+    # so this job is informative rather than a merge gate.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - run: python -m pip install -e ".[dev,zh]"
+      - run: python -m pytest -q tests/test_zh.py tests/test_tokenize.py

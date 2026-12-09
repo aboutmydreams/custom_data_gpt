@@ -1,0 +1,4 @@
+data/*.json
+results/**/cache*.jsonl
+__pycache__/
+*.egg-info/

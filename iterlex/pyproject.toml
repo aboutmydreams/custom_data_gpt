@@ -1,0 +1,62 @@
+[project]
+name = "iterlex"
+version = "0.1.0"
+description = "Vector-free iterative lexical retrieval: BM25 + evidence judge + query-time expansion, with evaluation, budget and poisoning harnesses"
+readme = "README.md"
+requires-python = ">=3.10"
+# License: to be selected by the authors before the first public release (OSI-approved).
+# Until then no license is granted; see README "License".
+authors = [{ name = "IterLex authors (placeholder, to be filled in at release)" }]
+keywords = ["information retrieval", "BM25", "multi-hop QA", "RAG", "query expansion", "LLM judge",
+            "evaluation", "corpus poisoning"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Text Processing :: Indexing",
+]
+dependencies = ["bm25s>=0.2", "numpy", "PyStemmer"]
+
+[project.optional-dependencies]
+zh = ["jieba"]
+llm = ["anthropic"]
+plot = ["matplotlib"]
+dev = ["pytest", "ruff"]
+
+[project.urls]
+# placeholders: filled in when the repository is made public (anonymised for review)
+Homepage = "https://example.org/iterlex"
+Repository = "https://example.org/iterlex.git"
+Issues = "https://example.org/iterlex/issues"
+Changelog = "https://example.org/iterlex/blob/main/CHANGELOG.md"
+
+[project.scripts]
+iterlex = "iterlex.cli:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["F", "E9"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/iterlex/__init__.py" = ["F401"]  # public re-exports

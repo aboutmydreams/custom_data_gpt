@@ -7,3 +7,13 @@ training/models/*
 training/facts/*
 training/prompt/user_prompt/*
 test/user_test/*
+# iterlex research artefacts (papers, experiments, results) live only in the
+# private research repo; this repo keeps the reusable toolkit code.
+iterlex/paper/
+iterlex/results/
+iterlex/experiments/
+iterlex/data/
+iterlex/sync_to_private.sh
+iterlex/RESEARCH.md
+iterlex/docs/REPRODUCE.md
+iterlex/tests/test_p1r_robust.py

@@ -1,0 +1,11 @@
+{
+  "judge": "oracle",
+  "selector": "tfidf",
+  "m": 8,
+  "engine": {
+    "max_rounds": 4,
+    "cands_per_round": 20,
+    "tau": 0.5,
+    "max_judged": 60
+  }
+}

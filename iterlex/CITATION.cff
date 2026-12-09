@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use iterlex, please cite it as below."
+title: "IterLex: An Open, Auditable Toolkit for Vector-Free Iterative Retrieval"
+type: software
+version: 0.1.0
+date-released: "2026-12-09"
+# Placeholder: authors, repository URL and DOI are filled in at the first public release.
+authors:
+  - name: "IterLex authors (placeholder)"
+repository-code: "https://example.org/iterlex"
+keywords:
+  - information retrieval
+  - BM25
+  - multi-hop question answering
+  - retrieval-augmented generation
+  - LLM judge
+  - corpus poisoning
+abstract: >-
+  Python toolkit for vector-free iterative multi-hop retrieval: BM25, a
+  pluggable evidence judge (oracle, controlled-noise, lexical, or LLM via the
+  Claude CLI, the Anthropic SDK or any OpenAI-compatible endpoint) and query-time
+  term expansion, with evaluation and security harnesses, a CLI, an HTTP
+  service and an explainable per-round trace.
+# license: to be selected by the authors before release (OSI-approved)

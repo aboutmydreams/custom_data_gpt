@@ -1,0 +1,2 @@
+{"id": "q1", "question": "Where was the director of Alpha Film born?", "answer": "Vexhollow", "gold": ["a1", "a2"], "n_hops": 2}
+{"id": "q2", "question": "Which university did the author of Beta Novel attend?", "answer": "Tremont University", "gold": ["b1", "b2"], "n_hops": 2}
