@@ -1,9 +1,10 @@
-# Continuous integration: unit + CLI tests (no network, no LLM) and a lint gate.
+# Unit + CLI tests (no network, no LLM) and a lint gate.
+# Manual trigger only (Actions tab -> tests -> Run workflow) to save CI minutes;
+# run the same checks locally with: ruff check src tests examples && python -m pytest -q
 name: tests
 
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   test:
