@@ -13,6 +13,12 @@ All notable changes to iterlex. The format follows
   `pyproject.toml` and `CITATION.cff`; publish 0.1.x on PyPI.
 
 ### Added
+- `iterlex.openai_judge`: `OpenAICompatJudge` / `openai_compat_json_backend` for hosted
+  OpenAI-compatible APIs (default Zhipu `glm-4.7-flash`): stdlib HTTP, multi-key `KeyPool` with one
+  in-flight request per key, exponential backoff with jitter on 429 / 5xx / timeouts / rate-limit
+  bodies, key rotation and retirement, thinking disabled by default, keys never logged; same
+  prompts, parsing and model-namespaced cache as the Claude judges. `TrackedLLMJudge.judge_prompt`
+  scores a pre-built batch prompt; cache files may contain non-cache lines (skipped on load).
 - CLI: `--sigma` and `--noise-seed` for the noisy oracle judge (also `"sigma"` /
   `"noise_seed"` in `--config`), so simulated-judge runs can be repeated over
   several noise seeds.
