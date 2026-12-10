@@ -89,6 +89,34 @@ def my_backend(prompt: str) -> str:
 judge = LLMJudge(my_backend, cache_path="cache.jsonl")
 ```
 
+### Hosted OpenAI-compatible APIs with several keys (`iterlex.openai_judge`)
+
+For rate-limited hosted endpoints (e.g. Zhipu `glm-4.7-flash`) use `OpenAICompatJudge`, a
+`TrackedLLMJudge` (same prompts, `[E1]..` evidence labels, parsing, retries and model-namespaced
+cache as the Claude judges) over a stdlib-only backend with a key pool:
+
+```python
+from iterlex.openai_judge import OpenAICompatJudge   # default URL: Zhipu open.bigmodel.cn v4
+
+judge = OpenAICompatJudge(model="glm-4.7-flash", temperature=0.0, batch_size=10,
+                          cache_path="cache_glm.jsonl")      # keys: ZHIPU_API_KEYS or ZHIPU_API_KEY
+```
+
+```bash
+export ZHIPU_API_KEYS="key_a,key_b"     # in your shell only; never commit keys
+```
+
+- one request in flight per key (`KeyPool`); run one worker thread per key for full throughput;
+- exponential backoff with full jitter on HTTP 429 / 5xx / timeouts and rate-limit bodies
+  (Zhipu `1302`/`1303`/`1305`); a rate-limited key cools down and the retry rotates to the next
+  free key; invalid / out-of-quota keys (401/403, `1113`, `1304`) are retired;
+- `thinking="disabled"` (default) sends `{"thinking": {"type": "disabled"}}`; only the final
+  `message.content` is parsed;
+- keys never appear in logs, exceptions or `repr`; `ledger=callable` receives one record per
+  HTTP attempt (key label, status, latency, `usage` tokens);
+- any other OpenAI-compatible server: `OpenAICompatJudge(url="http://localhost:8000/v1/chat/completions",
+  model=..., keys=["unused"], thinking=None)`.
+
 ## Choosing tau and validating a judge
 
 1. Label 50–200 questions with gold passages (`queries.jsonl`).

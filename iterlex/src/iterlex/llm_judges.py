@@ -153,7 +153,8 @@ def check_cache_model(recorded: str | None, model: str | None, where: str = "") 
 
 
 def load_cache_file(path: str, cache: dict, model: str | None) -> None:
-    """Loads ``{"k", "v"[, "model"]}`` lines into ``cache`` after the model check above."""
+    """Loads ``{"k", "v"[, "model"]}`` lines into ``cache`` after the model check above. Lines
+    without ``"k"``/``"v"`` (e.g. call-ledger records sharing the file) are skipped."""
     fm = cache_file_model(path)
     check_cache_model(fm, model, path)
     for line in open(path):
@@ -161,6 +162,8 @@ def load_cache_file(path: str, cache: dict, model: str | None) -> None:
             d = json.loads(line)
         except json.JSONDecodeError:
             continue
+        if not isinstance(d, dict) or "k" not in d or "v" not in d:
+            continue  # not a cache entry (e.g. a call-ledger line in a shard file)
         if d.get("model"):
             check_cache_model(d["model"], model, path)
         cache[d["k"]] = d["v"]
@@ -272,56 +275,59 @@ class TrackedLLMJudge:
     def __call__(self, question, evidence, candidates, query=None):
         qid = query.qid if query else ""
         ev = evidence if self.use_evidence else []
+        has_ev = self.has_evidence(evidence)
         out: list[float] = []
         for s in range(0, len(candidates), self.batch_size):
             batch = candidates[s:s + self.batch_size]
             prompt = build_prompt(self.prompt, question, ev, batch, self.max_chars, self.legacy_numbering)
-            has_ev = self.has_evidence(evidence)
-            k = cache_key(prompt, self.legacy_numbering, has_ev, self.model)  # key of a NEW entry
-            hit = self.lookup(prompt, has_ev)
-            if hit is not None:
-                out += hit["scores"]
-                self.per_q[qid].append({**hit["meta"], "cached": True, "chars": len(prompt)})
-                continue
-            scores, meta, ok, last_err = None, None, False, ""
-            for _ in range(self.retries + 1):
-                with self._lock:
-                    self.attempts += 1
-                try:
-                    res = self.backend(prompt)
-                except Exception as e:  # noqa: BLE001
-                    last_err = str(e)[:300]
-                    self._log({"qid": qid, "judge": self.name, "ok": False, "err": last_err})
-                    continue
-                sc, miss = parse_scores(res["text"], len(batch), strict_keys=not self.legacy_numbering)
-                meta = {k2: res[k2] for k2 in ("in_tok", "out_tok", "cost", "api_ms", "wall_s")}
-                if miss == len(batch) or miss > len(batch) // 2:
-                    last_err = "parse:" + res["text"][:200]
-                    self._log({"qid": qid, "judge": self.name, "ok": False, "err": last_err, **meta})
-                    continue
-                scores, ok = sc, True
-                if miss:
-                    with self._lock:
-                        self.partial += 1
-                break
-            if not ok:
-                with self._lock:
-                    self.failures += 1
-                out += [0.0] * len(batch)
-                self.per_q[qid].append({"failed": True, "err": last_err, "chars": len(prompt),
-                                        **(meta or {})})
-                continue
-            rec = {"scores": scores, "raw": res["text"][:1000], "meta": meta}
-            with self._lock:
-                self.new_calls += 1
-                self.cache[k] = rec
-                if self.cache_path:
-                    with open(self.cache_path, "a") as f:
-                        f.write(json.dumps({"k": k, "v": rec, **({"model": self.model} if self.model else {})}) + "\n")
-            self._log({"qid": qid, "judge": self.name, "ok": True, **meta})
-            self.per_q[qid].append({**meta, "cached": False, "chars": len(prompt)})
-            out += scores
+            out += self.judge_prompt(prompt, len(batch), has_ev, qid)
         return out
+
+    def judge_prompt(self, prompt: str, n: int, has_evidence: bool, qid: str = "") -> list[float]:
+        """Scores ONE pre-built batch prompt with ``n`` candidates (cache, retries, accounting as
+        ``__call__``). Lets a runner replay a precomputed job list without the corpus; the prompt
+        must have been built with ``build_prompt`` under this judge's numbering mode."""
+        k = cache_key(prompt, self.legacy_numbering, has_evidence, self.model)  # key of a NEW entry
+        hit = self.lookup(prompt, has_evidence)
+        if hit is not None:
+            self.per_q[qid].append({**hit["meta"], "cached": True, "chars": len(prompt)})
+            return list(hit["scores"])
+        scores, meta, ok, last_err, res = None, None, False, "", None
+        for _ in range(self.retries + 1):
+            with self._lock:
+                self.attempts += 1
+            try:
+                res = self.backend(prompt)
+            except Exception as e:  # noqa: BLE001
+                last_err = str(e)[:300]
+                self._log({"qid": qid, "judge": self.name, "ok": False, "err": last_err})
+                continue
+            sc, miss = parse_scores(res["text"], n, strict_keys=not self.legacy_numbering)
+            meta = {k2: res[k2] for k2 in ("in_tok", "out_tok", "cost", "api_ms", "wall_s")}
+            if miss == n or miss > n // 2:
+                last_err = "parse:" + res["text"][:200]
+                self._log({"qid": qid, "judge": self.name, "ok": False, "err": last_err, **meta})
+                continue
+            scores, ok = sc, True
+            if miss:
+                with self._lock:
+                    self.partial += 1
+            break
+        if not ok:
+            with self._lock:
+                self.failures += 1
+            self.per_q[qid].append({"failed": True, "err": last_err, "chars": len(prompt), **(meta or {})})
+            return [0.0] * n
+        rec = {"scores": scores, "raw": res["text"][:1000], "meta": meta}
+        with self._lock:
+            self.new_calls += 1
+            self.cache[k] = rec
+            if self.cache_path:
+                with open(self.cache_path, "a") as f:
+                    f.write(json.dumps({"k": k, "v": rec, **({"model": self.model} if self.model else {})}) + "\n")
+        self._log({"qid": qid, "judge": self.name, "ok": True, **meta})
+        self.per_q[qid].append({**meta, "cached": False, "chars": len(prompt)})
+        return scores
 
     def reset_stats(self):
         self.per_q = defaultdict(list)
