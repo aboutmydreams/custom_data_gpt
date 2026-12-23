@@ -1,5 +1,9 @@
 # Custom Data GPT
 
+## Fast local knowledge-base API (opt-in)
+
+Index text or Markdown once, then search by BM25 or combine it with precomputed embeddings. Ask questions with bounded evidence, source offsets and optional streamed model output; the original Flask endpoints are unchanged. **[Python methods, runnable CLI, initialization/update and Q&A examples (中文)](docs/knowledge-base.md)**.
+
 [![label](https://img.shields.io/badge/%E4%B8%AD%E6%96%87%E6%96%87%E6%A1%A3-ZH-brightgreen)](https://github.com/aboutmydreams/custom_data_gpt/blob/main/README_ZH.md)
 [![label](https://img.shields.io/badge/English-EN-brightgreen)](https://github.com/aboutmydreams/custom_data_gpt/blob/main/README.md)
 [![label](https://img.shields.io/badge/aiis.life-AI%20is%20life-orange)](https://www.aiis.life)
