@@ -1,3 +1,4 @@
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -108,6 +109,22 @@ class KnowledgeTest(unittest.TestCase):
                 kb.ask("hello", max_context_chars=1)
             with self.assertRaisesRegex(ValueError, "directory"):
                 kb.index_files(self.root / "absent")
+
+    def test_slow_embedding_does_not_block_other_connections(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "kb.sqlite3"
+
+            def embed(texts):
+                # A second connection must be able to write while the provider is still working.
+                other = sqlite3.connect(path, timeout=0)
+                other.execute("UPDATE config SET v=v WHERE k='revision'")
+                other.commit()
+                other.close()
+                return [[1.0, 0.0] for _ in texts]
+
+            with KnowledgeBase(path, embed=embed, embedding_id="fixture") as kb:
+                self.assertTrue(kb.upsert("a", "alpha"))
+                self.assertEqual(kb.search("alpha")[0].source, "a")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- The page holds the API token, so only same-origin scripts may run or be contacted. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; img-src data:; style-src 'self' https://cdn.jsdelivr.net; base-uri 'none'; form-action 'none'">
+  <title>知识库检索实验台</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <main class="container py-4 py-md-5">
+    <header class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+      <div>
+        <h1 class="h3 fw-bold mb-1">知识库检索实验台</h1>
+        <p class="text-body-secondary mb-0">同一个问题，换一种检索方式，看结果和出处有什么不同。</p>
+      </div>
+      <ul class="list-unstyled d-flex flex-wrap gap-3 small mb-0" id="status" aria-label="服务状态"></ul>
+    </header>
+
+    <section class="panel p-3 p-md-4 mb-4">
+      <form id="form">
+        <div class="modes mb-3" id="modes" role="radiogroup" aria-label="模式"></div>
+        <label class="visually-hidden" for="question">问题</label>
+        <textarea class="form-control form-control-lg" id="question" rows="2" maxlength="8000" placeholder="例如：退款多久到账？" required></textarea>
+        <div class="d-flex flex-wrap align-items-end gap-3 mt-3">
+          <div id="retrieval-group" hidden>
+            <label class="form-label small mb-1" for="retrieval">证据来自</label>
+            <select class="form-select" id="retrieval">
+              <option value="fast">BM25</option>
+              <option value="hybrid">混合检索</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label small mb-1" for="limit">返回条数</label>
+            <input class="form-control number" id="limit" type="number" min="1" max="20" value="4" required>
+          </div>
+          <div class="flex-grow-1 token">
+            <label class="form-label small mb-1" for="token">访问密钥（API_SECRET）</label>
+            <input class="form-control" id="token" type="password" autocomplete="off" placeholder="只保存在当前标签页" required>
+          </div>
+          <button class="btn btn-primary px-4" id="run" type="submit">运行</button>
+        </div>
+      </form>
+    </section>
+
+    <div id="error" class="alert alert-danger" role="alert" hidden></div>
+    <section id="results" aria-live="polite">
+      <p class="text-body-secondary text-center py-5 mb-0">输入问题并运行，结果会显示在这里。</p>
+    </section>
+
+    <details class="panel p-3 p-md-4 mt-4" id="documents" hidden>
+      <summary class="fw-semibold">管理资料</summary>
+      <form id="document-form" class="mt-3">
+        <label class="form-label small mb-1" for="source">资料名称（同名会替换）</label>
+        <input class="form-control mb-3" id="source" maxlength="500" placeholder="退款政策" required>
+        <label class="form-label small mb-1" for="text">正文</label>
+        <textarea class="form-control mb-3" id="text" rows="5" maxlength="100000"></textarea>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <button class="btn btn-primary" type="submit" value="PUT">保存资料</button>
+          <button class="btn btn-outline-danger" type="submit" value="DELETE">按名称删除</button>
+          <span class="small" id="document-status" role="status"></span>
+        </div>
+      </form>
+    </details>
+  </main>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
