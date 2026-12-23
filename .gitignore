@@ -7,3 +7,4 @@ training/models/*
 training/facts/*
 training/prompt/user_prompt/*
 test/user_test/*
+.knowledge/
