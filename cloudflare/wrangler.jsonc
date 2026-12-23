@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "custom-data-gpt",
+  "main": "src/index.js",
+  "compatibility_date": "2026-01-01",
+  "assets": { "directory": "../public" },
+  "observability": { "enabled": true },
+  // No database_id: wrangler creates the D1 database on the first deploy.
+  "d1_databases": [{ "binding": "DB", "database_name": "custom-data-gpt" }]
+  // Optional model: add "vars": { "KNOWLEDGE_CHAT_MODEL": "...", "KNOWLEDGE_EMBED_MODEL": "...", "KNOWLEDGE_API_BASE": "https://.../v1" }
+  // Secrets: wrangler secret put API_SECRET / KNOWLEDGE_API_KEY
+}

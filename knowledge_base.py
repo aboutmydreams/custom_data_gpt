@@ -104,47 +104,50 @@ class KnowledgeBase:
         self.db.execute("UPDATE config SET v=CAST(v AS INTEGER)+1 WHERE k='revision'")
         self._vector_cache = None
 
+    def _digest(self, source):
+        row = self.db.execute("SELECT digest FROM docs WHERE source=?", (source,)).fetchone()
+        return row and row[0]
+
     def upsert(self, source, text):
         """Insert/replace one source atomically. Return False for identical content."""
         if not isinstance(source, str) or not source.strip() or not isinstance(text, str):
             raise ValueError("source must be a nonempty ID and text must be str")
         digest = hashlib.sha256(text.encode()).hexdigest()
+        if self._digest(source) == digest:
+            return False
+        rows = []
+        for start in range(0, len(text), CHUNK - OVERLAP):
+            chunk = text[start:start+CHUNK]
+            if chunk.strip():
+                rows.append((start, chunk))
+            if start + CHUNK >= len(text):
+                break
+        # Embed before taking the write lock: a slow provider must not block other connections.
+        vectors, dim = [None] * len(rows), 0
+        if self.embed:
+            vectors = []
+            for i in range(0, len(rows), 32):
+                batch = [chunk for _, chunk in rows[i:i+32]]
+                matrix = _vector_batch(self.embed(batch), len(batch), dim or int(self._setting("dim")))
+                dim = matrix.shape[1]
+                vectors.extend(row.tobytes() for row in matrix)
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
-            old = self.db.execute("SELECT digest FROM docs WHERE source=?", (source,)).fetchone()
-            if old == (digest,):
+            if self._digest(source) == digest:  # another writer finished first
                 return False
+            stored_dim = int(self._setting("dim"))
+            if dim and stored_dim and dim != stored_dim:
+                raise ValueError("embedding dimension changed; use the original embedding model")
             self._erase_chunks(source)
             self.db.execute("INSERT INTO docs VALUES(?,?) ON CONFLICT(source) DO UPDATE SET digest=excluded.digest",
                             (source, digest))
-            dim = int(self._setting("dim"))
-            pending = []
-
-            def flush(rows):
-                nonlocal dim
-                vectors = [None] * len(rows)
-                if self.embed:
-                    matrix = _vector_batch(self.embed([s for _, s in rows]), len(rows), dim)
-                    dim = matrix.shape[1]
-                    vectors = [row.tobytes() for row in matrix]
-                for (start, chunk), vec in zip(rows, vectors):
-                    cur = self.db.execute("INSERT INTO chunks(source,start,text,vec) VALUES(?,?,?,?)",
-                                          (source, start, chunk, vec))
-                    tokens = " ".join(_terms(source + " " + chunk))
-                    self.db.execute("INSERT INTO terms(rowid,tokens) VALUES(?,?)", (cur.lastrowid, tokens))
-
-            for start in range(0, len(text), CHUNK - OVERLAP):
-                chunk = text[start:start+CHUNK]
-                if chunk.strip():
-                    pending.append((start, chunk))
-                if len(pending) == 32:
-                    flush(pending)
-                    pending.clear()
-                if start + CHUNK >= len(text):
-                    break
-            if pending:
-                flush(pending)
-            self.db.execute("UPDATE config SET v=? WHERE k='dim'", (str(dim),))
+            for (start, chunk), vec in zip(rows, vectors):
+                cur = self.db.execute("INSERT INTO chunks(source,start,text,vec) VALUES(?,?,?,?)",
+                                      (source, start, chunk, vec))
+                tokens = " ".join(_terms(source + " " + chunk))
+                self.db.execute("INSERT INTO terms(rowid,tokens) VALUES(?,?)", (cur.lastrowid, tokens))
+            if dim:
+                self.db.execute("UPDATE config SET v=? WHERE k='dim'", (str(dim),))
             self._changed()
         return True
 
@@ -201,6 +204,9 @@ class KnowledgeBase:
         term_list = list(dict.fromkeys(_terms(question)))[:128]
         expression = " OR ".join('"' + token + '"' for token in term_list)
         n = max(20, limit * 4)
+        query = None
+        if hybrid and int(self._setting("dim")):  # network call, so outside the read transaction
+            query = _vector_batch(self.embed([question]), 1, int(self._setting("dim")))[0]
         # Every ranking and retrieved source below belongs to one consistent snapshot.
         with self.db:
             self.db.execute("BEGIN")
@@ -208,8 +214,7 @@ class KnowledgeBase:
             if expression:
                 ranked.append([r[0] for r in self.db.execute(
                     "SELECT rowid FROM terms WHERE terms MATCH ? ORDER BY rank LIMIT ?", (expression, n))])
-            if hybrid and int(self._setting("dim")):
-                query = _vector_batch(self.embed([question]), 1, int(self._setting("dim")))[0]
+            if query is not None:
                 ranked.append(self._dense(query, n, min_similarity))
             fused = {}
             for ranking in ranked:
