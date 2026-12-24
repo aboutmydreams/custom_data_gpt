@@ -55,6 +55,7 @@ d1v 会写入数据库、Resend、登录、支付和模型网关的变量，见 
 | --- | --- | --- |
 | `GET /api/kbs` | | `{knowledge_bases: [{id, name, documents, chars}]}` |
 | `POST /api/kbs` | `{name}` | 新的知识库 |
+| `PATCH /api/kbs/{id}` | `{name}` | `{name}` |
 | `DELETE /api/kbs/{id}` | | `{ok}` |
 | `GET /api/kbs/{id}/documents` | | `{documents: [{id, name, chars, updated_at}]}` |
 | `PUT /api/kbs/{id}/documents` | `{name, text}` | `{changed}`，同名会替换 |

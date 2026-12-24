@@ -2,7 +2,7 @@
 from saas.errors import HTTPError
 
 PLANS = {
-    "free": {"name": "免费版", "knowledge_bases": 1, "chars": 200_000, "questions": 50},
+    "free": {"name": "免费版", "knowledge_bases": 2, "chars": 200_000, "questions": 50},
     "pro": {"name": "专业版", "knowledge_bases": 20, "chars": 5_000_000, "questions": 3000},
 }
 # One payment buys this many days of Pro; it never renews by itself. The d1v Pay product must have this price.

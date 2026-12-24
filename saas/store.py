@@ -6,6 +6,8 @@ import uuid
 
 import knowledge_base as core
 from knowledge_provider import OpenAIKnowledgeProvider
+from psycopg.errors import UniqueViolation
+
 from saas.errors import HTTPError
 from saas.http import call
 from saas.plans import PLANS, REINDEX_FACTOR, plan_of, reserve
@@ -97,6 +99,15 @@ def owned_base(db, user_id, base_id):
     if not row:
         raise HTTPError(404, "没有找到这个知识库")
     return row[0]
+
+
+def rename_base(db, base, name):
+    name = _name(name, "知识库名称", 80)
+    try:
+        db.execute("UPDATE knowledge_bases SET name=%s WHERE id=%s", (name, base))
+    except UniqueViolation:
+        raise HTTPError(409, "已经有同名的知识库") from None
+    return {"name": name}
 
 
 def delete_base(db, base):
