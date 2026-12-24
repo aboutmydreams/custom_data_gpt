@@ -193,7 +193,10 @@ def bases(req):
 
 def base(req, base_id):
     with connect() as db:
-        store.delete_base(db, store.owned_base(db, req.user(db, allow_key=True), base_id))
+        owned = store.owned_base(db, req.user(db, allow_key=True), base_id)
+        if req.method == "PATCH":
+            return store.rename_base(db, owned, req.json().get("name"))
+        store.delete_base(db, owned)
     return {"ok": True}
 
 
@@ -371,7 +374,7 @@ ROUTES = [(re.compile(pattern + r"\Z"), methods, handler) for pattern, methods, 
     (r"/api/keys", ("GET", "POST"), keys),
     (rf"/api/keys/{_ID}", ("DELETE",), key),
     (r"/api/kbs", ("GET", "POST"), bases),
-    (rf"/api/kbs/{_ID}", ("DELETE",), base),
+    (rf"/api/kbs/{_ID}", ("PATCH", "DELETE"), base),
     (rf"/api/kbs/{_ID}/documents", ("GET", "PUT"), documents),
     (rf"/api/kbs/{_ID}/documents/{_ID}", ("GET", "DELETE"), document),
     (rf"/api/kbs/{_ID}/messages", ("GET", "DELETE"), messages),

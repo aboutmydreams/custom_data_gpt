@@ -275,6 +275,12 @@ async function refreshDocuments() {
   const result = await json("GET", path("/documents"));
   if (id !== base()) return;
   documents = result.documents;
+  $("doc-count").textContent = documents.length || "";
+  const current = bases.find((b) => b.id === id);
+  if (current && current.documents !== documents.length) {
+    current.documents = documents.length;
+    renderBases();
+  }
   $("documents").replaceChildren(documents.length
     ? el("div", "panel rows", ...documents.map((doc) => {
       const open = el("button", "row-title", el("strong", "", doc.name),
@@ -366,27 +372,59 @@ addEventListener("drop", (event) => {
 
 // --- knowledge bases
 
-function renderBases(selected) {
+function renderBases(selected = base()) {
+  $("base-count").textContent = `知识库 ${bases.length} / ${account.limits.knowledge_bases}`;
   $("base").replaceChildren(...bases.map((b) => new Option(b.name, b.id, false, b.id === selected)));
+  $("base-list").replaceChildren(...bases.map((b) => {
+    const item = el("button", "", el("span", "", b.name), el("small", "", String(b.documents)));
+    item.type = "button";
+    item.title = `${b.name}，${b.documents} 份资料`;
+    if (b.id === base()) item.setAttribute("aria-current", "true");
+    item.addEventListener("click", () => switchBase(b.id));
+    return el("li", "", item);
+  }));
+}
+/** From the sidebar: show that base, staying on documents if that is what is open. */
+function switchBase(id) {
+  open(view === "documents" ? "documents" : "ask");
+  if (id === base()) return;
+  $("base").value = id;
+  busy($("base"), openBase);
 }
 async function openBase() {
   running?.abort();
   running = null;
   localStorage.setItem("base", base());
+  renderBases();
   const id = base();
+  documents = [];
+  thread = [];
+  $("thread").replaceChildren();
   const [history] = await Promise.all([json("GET", path("/messages")), refreshDocuments()]);
   if (id !== base()) return;
   thread = history.messages;
   renderThread();
   renderExamples();
 }
-$("base").addEventListener("change", () => busy($("new-base"), openBase));
+$("base").addEventListener("change", () => busy($("base"), openBase));
+$("rename-base").addEventListener("click", () => busy($("rename-base"), async () => {
+  const current = bases.find((b) => b.id === base());
+  const values = await ask({ title: "重命名知识库", confirm: "保存", fields: [{ label: "名称", value: current.name, max: 80 }] });
+  if (!values) return;
+  current.name = (await json("PATCH", path("", current.id), { name: values[0] })).name;
+  renderBases();
+  if (!thread.length) renderThread();
+  renderExamples();
+}));
 $("new-base").addEventListener("click", () => busy($("new-base"), async () => {
+  const { name, knowledge_bases: max } = account.limits;
+  if (bases.length >= max) throw new Error(`${name}最多 ${max} 个知识库，可以删除一个，或在“套餐与用量”里升级。`);
   const values = await ask({ title: "新建知识库", confirm: "新建", fields: [{ label: "名称", max: 80 }] });
   if (!values) return;
   const created = await json("POST", "/api/kbs", { name: values[0] });
   bases.push(created);
   renderBases(created.id);
+  $("base").value = created.id;
   await Promise.all([openBase(), refreshAccount()]);
   open("ask");
 }));
@@ -395,13 +433,14 @@ $("delete-base").addEventListener("click", () => busy($("delete-base"), async ()
   if (!await ask({ title: `删除知识库“${name}”？`, text: "里面的资料和问答记录会一起删除，无法恢复。", confirm: "删除", danger: true })) return;
   await api("DELETE", path());
   bases = (await json("GET", "/api/kbs")).knowledge_bases;
-  renderBases();
+  renderBases(bases[0].id);
   await Promise.all([openBase(), refreshAccount()]);
 }));
 
 // --- API
 
 function renderExamples() {
+  $("example-base").textContent = `下面的示例使用当前知识库“${$("base").selectedOptions[0].text}”。`;
   const headers = `  -H "Authorization: Bearer $KB_API_KEY" \\
   -H "Content-Type: application/json" \\`;
   $("example-ask").textContent = `curl ${location.origin}${path("/ask")} \\
@@ -452,20 +491,29 @@ function renderAccount() {
   $("plan-summary").textContent = `当前是${limits.name}${account.pro_until ? `，有效期至 ${new Date(account.pro_until).toLocaleDateString()}` : ""}。${account.d1v ? "已关联 d1v 账号。" : ""}`;
   $("meters").replaceChildren(el("div", "d-grid gap-3", meter("本月问答", usage.questions, limits.questions),
     meter("知识库", usage.knowledge_bases, limits.knowledge_bases), meter("资料字符", usage.chars, limits.chars)));
-  const pro = config.plans.pro, billing = config.billing;
-  $("upgrade").replaceChildren(...(billing ? [el("div", "col-lg-7", el("div", "panel p-4 pro",
-    el("h2", "h5 fw-bold", pro.name),
-    el("p", "", el("span", "price", money(billing)), ` / ${billing.days} 天，到期不自动续费`),
-    el("ul", "", ...planFeatures(pro).map((text) => el("li", "", text))),
-    ...(billing.live ? [] : [el("p", "small text-body-secondary", "当前是测试支付，不会真正扣款。")]),
-    button(plan === "pro" ? `续 ${billing.days} 天` : "升级到专业版", "btn-primary", async () => {
-      location.assign((await json("POST", "/api/billing/checkout")).url);
-    })))] : []));
+  const billing = config.billing;
+  $("upgrade").replaceChildren(...Object.entries(config.plans).map(([id, item]) => {
+    const current = id === plan;
+    const price = id === "free" ? "免费" : billing ? money(billing) : "即将开放";
+    const card = el("div", `panel p-4 h-100 d-flex flex-column${id === "pro" ? " pro" : ""}`,
+      el("div", "d-flex justify-content-between align-items-center", el("h2", "h5 fw-bold mb-0", item.name),
+        ...(current ? [el("span", "badge-now", "当前套餐")] : [])),
+      el("p", "my-3", el("span", "price", price), id === "pro" && billing ? ` / ${billing.days} 天，不自动续费` : ""),
+      el("ul", "mb-4", ...planFeatures(item).map((text) => el("li", "", text))));
+    if (id === "pro" && billing) {
+      card.append(button(current ? `续 ${billing.days} 天` : "升级到专业版", "btn-primary mt-auto", async () => {
+        location.assign((await json("POST", "/api/billing/checkout")).url);
+      }));
+      if (!billing.live) card.append(el("p", "small text-body-secondary mt-2 mb-0", "当前是测试支付，不会真正扣款。"));
+    }
+    return el("div", "col-md-6", card);
+  }));
 }
 async function refreshAccount() {
   try {
     account = await json("GET", "/api/me");
     renderAccount();
+    renderBases();
   } catch { /* the meter is only a hint; the next refresh corrects it */ }
 }
 $("usage").addEventListener("click", () => open("plan"));
@@ -503,18 +551,23 @@ function menu(on) {
 function open(name) {
   view = name in NAMES ? name : "ask";
   if (location.hash !== `#${view}`) history.pushState(null, "", `#${view}`);
-  for (const node of $("nav").children) {
+  for (const node of document.querySelectorAll("[data-view]")) {
     if (node.dataset.view === view) node.setAttribute("aria-current", "page");
     else node.removeAttribute("aria-current");
   }
   for (const id of Object.keys(NAMES)) $(`view-${id}`).hidden = id !== view;
-  $("mobile-title").textContent = NAMES[view];
+  const inBase = view === "ask" || view === "documents";
+  $("base-tools").hidden = $("tabs").hidden = !inBase;
+  document.querySelector(".topbar").classList.toggle("plain", !inBase);
+  $("page-title").hidden = inBase;
+  $("page-title").textContent = NAMES[view];
+  for (const item of $("base-list").querySelectorAll("button")) item.classList.toggle("dim", !inBase);
   $("error").hidden = true;
   menu(false);
   if (view === "ask") scroll();
-  if (view === "api") busy($("nav"), refreshKeys);
+  if (view === "api") busy($("new-key"), refreshKeys);
 }
-$("nav").addEventListener("click", (event) => {
+addEventListener("click", (event) => {
   const target = event.target.closest("[data-view]");
   if (target) open(target.dataset.view);
 });
@@ -525,7 +578,7 @@ $("scrim").addEventListener("click", () => menu(false));
 if (!config.hybrid) for (const value of ["hybrid", "compare"]) $("mode").querySelector(`[value=${value}]`).disabled = true;
 $("mode").value = config.hybrid ? "hybrid" : "fast";
 const paid = new URLSearchParams(location.search).has("paid");
-renderBases(localStorage.getItem("base"));
+renderBases(bases.find((b) => b.id === localStorage.getItem("base"))?.id ?? bases[0].id);
 renderAccount();
 open(location.hash.slice(1));
 document.body.classList.add("ready");

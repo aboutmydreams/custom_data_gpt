@@ -243,7 +243,7 @@ class SaasTest(unittest.TestCase):
         key_id = alice("GET", "/api/keys")[1]["keys"][0]["id"]
         own = self.base(bob)
         for method, target, body in [
-                ("GET", path + "/documents", None), ("PUT", path + "/documents", {"name": "x", "text": "y"}),
+                ("PATCH", path, {"name": "stolen"}), ("GET", path + "/documents", None), ("PUT", path + "/documents", {"name": "x", "text": "y"}),
                 ("GET", f"{path}/documents/{document}", None), ("DELETE", f"{path}/documents/{document}", None),
                 ("GET", f"{own}/documents/{document}", None), ("DELETE", f"{own}/documents/{document}", None),
                 ("POST", path + "/search", {"question": "退款"}), ("POST", path + "/ask", {"question": "退款"}),
@@ -402,11 +402,21 @@ class SaasTest(unittest.TestCase):
             self.assertEqual(client("POST", "/api/billing/checkout")[0], 503)
             self.assertIsNone(client("GET", "/api/config")[1]["billing"])
 
+    def test_rename_knowledge_base(self):
+        client, other = Client().login("a@b.co"), Client().login("c@d.co")
+        path, taken = self.base(client), self.base(client, name="taken")
+        self.assertEqual(client("PATCH", path, {"name": " 新名字 "}), (200, {"name": "新名字"}))
+        self.assertEqual(client("PATCH", path, {"name": "taken"})[0], 409)
+        self.assertEqual(client("PATCH", path, {"name": ""})[0], 400)
+        self.assertEqual(other("PATCH", path, {"name": "x"})[0], 404)
+        self.assertEqual([b["name"] for b in client("GET", "/api/kbs")[1]["knowledge_bases"]], ["新名字", "taken"])
+
     # --- quotas
 
     def test_quotas_hold_under_concurrency(self):
         client = Client().login("a@b.co")
         path = self.base(client, docs=[("售后", "退款三天到账")])
+        self.assertEqual(client("POST", "/api/kbs", {"name": "more"})[0], 201)
         self.assertEqual(client("POST", "/api/kbs", {"name": "second"})[0], 402)
         self.sql("UPDATE usage SET questions=48")
         with ThreadPoolExecutor(6) as pool:
