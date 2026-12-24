@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 · Custom Data GPT</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <main class="login">
+    <div class="text-center mb-4"><a class="brand" href="/"><img src="/icon.svg" alt="" width="28" height="28">Custom Data GPT</a></div>
+    <section class="panel p-4">
+      <h1 class="h4 fw-bold mb-1">登录或注册</h1>
+      <p class="text-body-secondary">新邮箱会自动创建账户，不用设置密码。</p>
+      <div id="error" class="alert alert-danger py-2" role="alert" hidden></div>
+      <div id="d1v" hidden>
+        <a class="btn btn-outline-dark w-100" href="/api/auth/d1v">使用 d1v 账号登录</a>
+        <div class="divider">或使用邮箱</div>
+      </div>
+      <form id="email-form">
+        <label class="form-label" for="email">邮箱</label>
+        <input class="form-control mb-3" id="email" type="email" autocomplete="email" maxlength="254" required>
+        <button class="btn btn-primary w-100" type="submit">获取验证码</button>
+      </form>
+      <form id="code-form" hidden>
+        <p class="mb-3">验证码已发送到 <strong id="sent-to"></strong>，10 分钟内有效。</p>
+        <label class="form-label" for="code">6 位验证码</label>
+        <input class="form-control form-control-lg code mb-3" id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+        <button class="btn btn-primary w-100" type="submit">登录</button>
+        <div class="d-flex justify-content-between mt-2"><button class="btn btn-link px-0" type="button" id="back">换一个邮箱</button><button class="btn btn-link px-0" type="button" id="resend">重新发送</button></div>
+      </form>
+    </section>
+  </main>
+  <script src="/login.js" type="module"></script>
+</body>
+</html>

@@ -29,7 +29,8 @@ class OpenAIKnowledgeProvider:
         self._opener = request.build_opener(_NoRedirect())
 
     def _post(self, path, body):
-        headers = {"Content-Type": "application/json"}
+        # Some gateways reject the default Python-urllib agent with 403.
+        headers = {"Content-Type": "application/json", "User-Agent": "custom-data-gpt/1.0"}
         if self.api_key:
             headers["Authorization"] = "Bearer " + self.api_key
         req = request.Request(self.api_base + path, json.dumps(body).encode(), headers)

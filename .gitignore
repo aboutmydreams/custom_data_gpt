@@ -9,6 +9,4 @@ training/prompt/user_prompt/*
 test/user_test/*
 .knowledge/
 node_modules/
-.wrangler/
 .vercel/
-.dev.vars

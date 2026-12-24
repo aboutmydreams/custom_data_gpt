@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Custom Data GPT：让资料自己回答问题</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="container wide d-flex justify-content-between align-items-center py-3">
+    <a class="brand" href="/"><img src="/icon.svg" alt="" width="28" height="28">Custom Data GPT</a>
+    <nav class="d-flex align-items-center gap-3"><a class="link-body-emphasis text-decoration-none d-none d-sm-inline" href="#pricing">价格</a><a class="btn btn-primary" href="/app">进入控制台</a></nav>
+  </header>
+  <main>
+    <section class="container wide hero">
+      <div>
+        <h1>让资料自己回答问题</h1>
+        <p class="lead">上传产品手册、制度或客服话术，直接用一句话提问。每个回答都标明出自哪份资料、哪一段。</p>
+        <a class="btn btn-primary btn-lg" href="/app">免费开始</a>
+      </div>
+      <figure class="panel p-4 mb-0" aria-label="问答示例">
+        <p class="bubble">退款多久能到账？</p>
+        <p class="mb-3">工作日内 3 天到账，周末顺延 <span class="cite">[1]</span>。</p>
+        <figcaption class="hit pb-0"><strong>[1] 售后政策.md</strong><div class="hit-text">工作日<mark>退款</mark>会在 3 天内<mark>到账</mark>，周末提交的申请顺延至下一个工作日。</div></figcaption>
+      </figure>
+    </section>
+    <section class="container wide py-5">
+      <div class="row g-4">
+        <div class="col-md-4"><h2 class="h5">有据可查</h2><p>回答里的编号可以点开，直接看到原文。资料里没有的内容，会明确告诉你没有找到。</p></div>
+        <div class="col-md-4"><h2 class="h5">换个说法也能找到</h2><p>问“我的钱什么时候回来”，也能找到写着“退款到账”的那一段。不用维护同义词库。</p></div>
+        <div class="col-md-4"><h2 class="h5">接进你的系统</h2><p>用你自己的 API 密钥，把问答接到网站、客服或内部工具，支持流式输出。</p></div>
+      </div>
+    </section>
+    <section class="container wide py-5" id="pricing">
+      <h2 class="h3 fw-bold mb-4">价格</h2>
+      <div class="row g-4" id="plans"></div>
+    </section>
+  </main>
+  <script src="/home.js" type="module"></script>
+</body>
+</html>

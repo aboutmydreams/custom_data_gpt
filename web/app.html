@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>控制台 · Custom Data GPT</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="导航">
+    <a class="brand" href="/"><img src="/icon.svg" alt="" width="28" height="28">Custom Data GPT</a>
+    <div class="base-picker">
+      <label class="visually-hidden" for="base">知识库</label>
+      <select class="form-select" id="base"></select>
+      <button class="icon-button" id="new-base" type="button" title="新建知识库" aria-label="新建知识库"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+    <nav id="nav"><button type="button" data-view="ask"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>问答</button><button type="button" data-view="documents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></svg>资料</button><button type="button" data-view="api"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></svg>API 接入</button><button type="button" data-view="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V11M10 19V5M16 19v-6M21 19H3"/></svg>套餐与用量</button></nav>
+    <button class="usage" id="usage" type="button" hidden></button>
+    <div class="who"><span id="who"></span><button class="icon-button" id="logout" type="button" title="退出登录" aria-label="退出登录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H5v16h4M14 8l4 4-4 4M18 12H9"/></svg></button></div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <main class="content">
+    <header class="mobile-bar"><button class="icon-button" id="menu" type="button" aria-label="打开导航" aria-controls="sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><strong id="mobile-title"></strong></header>
+    <div id="error" class="alert alert-danger" role="alert" hidden></div>
+
+    <section class="view chat" id="view-ask" hidden>
+      <div class="thread" id="thread" aria-live="polite"></div>
+      <form class="composer" id="ask-form">
+        <label class="visually-hidden" for="question">问题</label>
+        <textarea id="question" rows="1" maxlength="2000" placeholder="向你的资料提问" required></textarea>
+        <div class="d-flex justify-content-between align-items-center gap-2">
+          <div class="d-flex align-items-center gap-2"><label class="visually-hidden" for="mode">模式</label>
+            <select class="form-select form-select-sm" id="mode">
+              <optgroup label="问答"><option value="hybrid">智能问答</option><option value="fast">快速问答</option></optgroup>
+              <optgroup label="只看检索结果"><option value="search">BM25 检索</option><option value="compare">对比 BM25 和智能检索</option></optgroup>
+            </select>
+            <button class="btn btn-sm btn-link text-body-secondary text-nowrap" id="clear" type="button" hidden>清空记录</button></div>
+          <button class="send" id="run" type="submit" aria-label="提问"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+        </div>
+      </form>
+    </section>
+
+    <section class="view" id="view-documents" hidden>
+      <div class="view-head"><div><h1>资料</h1><p>支持 UTF-8 的 .txt 和 .md，每份最多 20 万字符。同名文件会替换旧版本。</p></div>
+        <div class="d-flex gap-2"><button class="btn btn-outline-secondary" id="write" type="button">粘贴文本</button><label class="btn btn-primary mb-0" for="files">上传文件</label><input class="visually-hidden" id="files" type="file" accept=".txt,.md,text/plain,text/markdown" multiple></div></div>
+      <div id="documents"></div>
+      <button class="btn btn-link text-danger px-0 mt-4" id="delete-base" type="button">删除这个知识库</button>
+    </section>
+
+    <section class="view" id="view-api" hidden>
+      <div class="view-head"><div><h1>API 接入</h1><p>密钥代表你的账户，可以读写你的全部知识库。只在服务器端使用，不要放进网页或 App。</p></div>
+        <button class="btn btn-primary" id="new-key" type="button">创建密钥</button></div>
+      <div id="keys"></div>
+      <h2 class="h6 fw-bold mt-4">提问</h2>
+      <pre class="panel p-3"><code id="example-ask"></code></pre>
+      <h2 class="h6 fw-bold mt-4">添加资料</h2>
+      <pre class="panel p-3"><code id="example-put"></code></pre>
+    </section>
+
+    <section class="view" id="view-plan" hidden>
+      <div class="view-head"><div><h1>套餐与用量</h1><p id="plan-summary"></p></div></div>
+      <div class="panel p-4 mb-4" id="meters"></div>
+      <div id="upgrade" class="row g-3 mb-5"></div>
+      <h2 class="h6 fw-bold">删除账户</h2>
+      <p class="text-body-secondary">永久删除账户、全部资料、问答记录和 API 密钥。</p>
+      <button class="btn btn-outline-danger" id="delete-account" type="button">删除账户</button>
+    </section>
+  </main>
+  <div class="drop" id="drop" hidden>松开鼠标，添加到当前知识库</div>
+  <div class="toast-line" id="toast" role="status" hidden></div>
+  <dialog id="dialog"><form method="dialog" id="dialog-form"></form></dialog>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
