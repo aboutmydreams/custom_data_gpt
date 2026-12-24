@@ -1,10 +1,10 @@
-# Upload only what api/index.py needs. The legacy Flask/FAISS stack (and the
+# Upload only what the product needs. The legacy Flask/FAISS stack (and the
 # pyproject.toml that would install it) does not fit in a serverless function.
 /*
 !/api
-!/knowledge_docs
-!/public
-!/requirements.txt
+!/saas
+!/web
 !/knowledge_base.py
 !/knowledge_provider.py
+!/requirements.txt
 !/vercel.json

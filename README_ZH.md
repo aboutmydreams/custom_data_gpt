@@ -4,7 +4,7 @@
 
 一次初始化，再用 BM25 或混合索引查资料；只将带出处的少量证据交给模型，可流式回答。**[Python 函数说明：初始化数据、增量更新、问答与流式输出](docs/knowledge-base.md)**。
 
-**[部署到 Vercel 或 Cloudflare,自带可切换检索模式的网页](docs/deploy.md)**。
+**[可商用的在线版：登录、套餐、API 和部署](docs/product.md)**。
 
 [![label](https://img.shields.io/badge/%E4%B8%AD%E6%96%87%E6%96%87%E6%A1%A3-ZH-brightgreen)](https://github.com/aboutmydreams/custom_data_gpt/blob/main/README_ZH.md)
 [![label](https://img.shields.io/badge/English-EN-brightgreen)](https://github.com/aboutmydreams/custom_data_gpt/blob/main/README.md)
